@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nature's Fury - Natural Disasters Explorer</title>
     <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
@@ -15,6 +17,7 @@
             --ocean-blue: #1d3557;
             --earth-brown: #8b5a2b;
             --white-smoke: #f1faee;
+            --volcano-purple: #4a3f6b;
         }
         
         body {
@@ -36,15 +39,31 @@
             overflow: hidden;
         }
         
-        .hero::before {
-            content: '';
+        .hero-bg-animation {
             position: absolute;
             top: 0;
             left: 0;
             right: 0;
             bottom: 0;
-            background: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M50 50 L80 20 L90 30 L60 60 Z' fill='rgba(255,255,255,0.02)'/%3E%3C/svg%3E");
-            pointer-events: none;
+            overflow: hidden;
+            z-index: 1;
+        }
+        
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--danger-red);
+            border-radius: 50%;
+            animation: fall linear infinite;
+            opacity: 0.6;
+        }
+        
+        @keyframes fall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
         }
         
         .hero-content {
@@ -56,12 +75,17 @@
         .disaster-emoji {
             font-size: 80px;
             margin-bottom: 20px;
-            animation: float 3s ease-in-out infinite;
+            animation: float 3s ease-in-out infinite, pulse-glow 2s ease-in-out infinite alternate;
         }
         
         @keyframes float {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-15px); }
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-15px) scale(1.05); }
+        }
+        
+        @keyframes pulse-glow {
+            0% { filter: drop-shadow(0 0 10px rgba(230, 57, 70, 0.3)); }
+            100% { filter: drop-shadow(0 0 30px rgba(230, 57, 70, 0.8)); }
         }
         
         .hero h1 {
@@ -72,7 +96,6 @@
             -webkit-text-fill-color: transparent;
             background-clip: text;
             margin-bottom: 20px;
-            text-shadow: none;
         }
         
         .hero p {
@@ -94,6 +117,8 @@
             border-radius: 50px;
             transition: all 0.3s;
             box-shadow: 0 10px 40px rgba(230, 57, 70, 0.3);
+            cursor: pointer;
+            border: none;
         }
         
         .cta-btn:hover {
@@ -113,6 +138,15 @@
         
         .stat-item {
             text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            padding: 20px;
+            border-radius: 15px;
+        }
+        
+        .stat-item:hover {
+            background: rgba(230, 57, 70, 0.1);
+            transform: scale(1.1);
         }
         
         .stat-num {
@@ -129,9 +163,9 @@
             letter-spacing: 2px;
         }
         
-        /* DISASTER CARDS */
-        .disasters-section {
-            padding: 100px 20px;
+        /* MAP SECTION */
+        .map-section {
+            padding: 80px 20px;
             background: var(--dark-bg);
         }
         
@@ -140,7 +174,110 @@
             font-family: 'Playfair Display', serif;
             font-size: 2.5rem;
             color: var(--danger-red);
-            margin-bottom: 60px;
+            margin-bottom: 15px;
+        }
+        
+        .section-subtitle {
+            text-align: center;
+            color: #777;
+            margin-bottom: 40px;
+            font-size: 1.1rem;
+        }
+        
+        .map-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        @media (max-width: 900px) {
+            .map-container { grid-template-columns: 1fr; }
+        }
+        
+        .map-wrapper {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border-radius: 20px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        #disasterMap {
+            height: 400px;
+            border-radius: 15px;
+            z-index: 1;
+        }
+        
+        .map-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #aaa;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 20px;
+            transition: all 0.3s;
+        }
+        
+        .legend-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .info-panel {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .info-panel h3 {
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            color: var(--warning-orange);
+        }
+        
+        .info-content {
+            color: #aaa;
+            line-height: 1.8;
+        }
+        
+        .danger-list {
+            list-style: none;
+            margin-top: 15px;
+        }
+        
+        .danger-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .danger-list li::before {
+            content: '⚠️';
+        }
+        
+        /* DISASTER CARDS */
+        .disasters-section {
+            padding: 100px 20px;
+            background: linear-gradient(180deg, var(--dark-bg) 0%, #1a0a0a 100%);
         }
         
         .disaster-grid {
@@ -185,52 +322,128 @@
         }
         
         .card-icon {
-            font-size: 60px;
-            margin-bottom: 20px;
+            font-size: 50px;
+            margin-bottom: 15px;
+            transition: transform 0.3s;
+        }
+        
+        .disaster-card:hover .card-icon {
+            transform: scale(1.2) rotate(10deg);
         }
         
         .disaster-card h3 {
-            font-size: 1.5rem;
-            margin-bottom: 15px;
+            font-size: 1.4rem;
+            margin-bottom: 10px;
             color: #fff;
         }
         
         .disaster-card p {
             color: #888;
-            line-height: 1.7;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-size: 0.95rem;
+        }
+        
+        .severity-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        
+        .severity-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+        
+        .severity-fill.high { background: linear-gradient(90deg, var(--danger-red), #ff4444); }
+        .severity-fill.medium { background: linear-gradient(90deg, var(--warning-orange), #ffaa44); }
+        .severity-fill.low { background: linear-gradient(90deg, #4CAF50, #8BC34A); }
+        
+        /* QUIZ SECTION */
+        .quiz-section {
+            padding: 100px 20px;
+            background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #0f0f1a 100%);
+            text-align: center;
+        }
+        
+        .quiz-container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border-radius: 25px;
+            padding: 40px;
+            border: 1px solid rgba(230, 57, 70, 0.2);
+        }
+        
+        .quiz-question {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            color: #fff;
+        }
+        
+        .quiz-options {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .quiz-option {
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1.1rem;
+            color: #ccc;
+        }
+        
+        .quiz-option:hover {
+            background: rgba(230, 57, 70, 0.1);
+            border-color: var(--danger-red);
+            transform: scale(1.02);
+        }
+        
+        .quiz-option.correct {
+            background: rgba(76, 175, 80, 0.2);
+            border-color: #4CAF50;
+            color: #4CAF50;
+        }
+        
+        .quiz-option.wrong {
+            background: rgba(230, 57, 70, 0.2);
+            border-color: var(--danger-red);
+            color: var(--danger-red);
+        }
+        
+        .quiz-result {
+            margin-top: 30px;
+            padding: 25px;
+            border-radius: 15px;
+            display: none;
+        }
+        
+        .quiz-result.show {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        .quiz-result p {
+            font-size: 1.2rem;
             margin-bottom: 20px;
         }
         
-        .card-stats {
-            display: flex;
-            gap: 20px;
-            padding-top: 15px;
-            border-top: 1px solid rgba(255,255,255,0.05);
-        }
-        
-        .card-stat {
-            font-size: 0.85rem;
-        }
-        
-        .card-stat span {
-            display: block;
-            color: var(--danger-red);
-            font-weight: 600;
-            font-size: 1.1rem;
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         
         /* LIVE TRACKER */
         .tracker-section {
             padding: 100px 20px;
-            background: linear-gradient(180deg, var(--dark-bg) 0%, #1a0a0a 100%);
-        }
-        
-        .tracker-title {
-            text-align: center;
-            font-family: 'Playfair Display', serif;
-            font-size: 2.5rem;
-            color: var(--warning-orange);
-            margin-bottom: 20px;
+            background: linear-gradient(180deg, #1a0a0a 0%, var(--dark-bg) 100%);
         }
         
         .live-badge {
@@ -276,17 +489,19 @@
             margin-bottom: 15px;
             border-left: 4px solid;
             transition: all 0.3s;
+            cursor: pointer;
         }
         
         .activity-item:hover {
-            background: rgba(255,255,255,0.04);
+            background: rgba(255,255,255,0.05);
+            transform: translateX(10px);
         }
         
-        .activity-item.earthquake { border-color: #8b5a2b; }
-        .activity-item.flood { border-color: #1d3557; }
+        .activity-item.earthquake { border-color: var(--earth-brown); }
+        .activity-item.flood { border-color: var(--ocean-blue); }
         .activity-item.fire { border-color: var(--danger-red); }
         .activity-item.storm { border-color: var(--warning-orange); }
-        .activity-item.volcano { border-color: #4a3f6b; }
+        .activity-item.volcano { border-color: var(--volcano-purple); }
         
         .activity-icon {
             font-size: 30px;
@@ -311,44 +526,85 @@
             font-size: 0.85rem;
         }
         
-        /* FACTS SECTION */
-        .facts-section {
+        /* INTERACTIVE TIMELINE */
+        .timeline-section {
             padding: 100px 20px;
             background: var(--dark-bg);
         }
         
-        .facts-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 25px;
-            max-width: 1000px;
-            margin: 0 auto;
+        .timeline {
+            max-width: 900px;
+            margin: 50px auto 0;
+            position: relative;
         }
         
-        .fact-card {
-            background: rgba(230, 57, 70, 0.05);
-            border: 1px solid rgba(230, 57, 70, 0.1);
-            border-radius: 15px;
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 100%;
+            background: linear-gradient(180deg, var(--danger-red), var(--warning-orange));
+        }
+        
+        .timeline-item {
+            display: flex;
+            justify-content: flex-end;
+            padding-right: 50%;
+            position: relative;
+            margin-bottom: 40px;
+            cursor: pointer;
+        }
+        
+        .timeline-item:nth-child(even) {
+            justify-content: flex-start;
+            padding-right: 0;
+            padding-left: 50%;
+        }
+        
+        .timeline-content {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
             padding: 25px;
-            text-align: center;
+            border-radius: 15px;
+            max-width: 400px;
+            border: 1px solid rgba(255,255,255,0.05);
             transition: all 0.3s;
         }
         
-        .fact-card:hover {
-            background: rgba(230, 57, 70, 0.1);
-            transform: translateY(-5px);
+        .timeline-content:hover {
+            transform: scale(1.05);
+            border-color: var(--danger-red);
+            box-shadow: 0 10px 40px rgba(230, 57, 70, 0.2);
         }
         
-        .fact-num {
+        .timeline-dot {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 20px;
+            height: 20px;
+            background: var(--danger-red);
+            border-radius: 50%;
+            border: 4px solid var(--dark-bg);
+            z-index: 1;
+        }
+        
+        .timeline-date {
             font-family: 'Playfair Display', serif;
-            font-size: 2.5rem;
+            font-size: 1.5rem;
             color: var(--danger-red);
+            margin-bottom: 10px;
         }
         
-        .fact-text {
-            color: #aaa;
-            font-size: 0.95rem;
-            margin-top: 10px;
+        .timeline-content h4 {
+            font-size: 1.1rem;
+            margin-bottom: 8px;
+        }
+        
+        .timeline-content p {
+            color: #888;
+            font-size: 0.9rem;
         }
         
         /* FOOTER */
@@ -371,41 +627,99 @@
         /* RESPONSIVE */
         @media (max-width: 768px) {
             .hero h1 { font-size: 2.5rem; }
-            .stats-bar { gap: 30px; }
+            .stats-bar { gap: 20px; }
             .stat-num { font-size: 2rem; }
             .section-title { font-size: 1.8rem; }
-            .tracker-title { font-size: 1.8rem; }
+            .timeline::before { left: 20px; }
+            .timeline-item, .timeline-item:nth-child(even) {
+                padding-left: 50px;
+                padding-right: 0;
+                justify-content: flex-start;
+            }
+            .timeline-dot { left: 20px; }
         }
     </style>
 </head>
 <body>
     <!-- HERO -->
     <section class="hero">
+        <div class="hero-bg-animation" id="particles"></div>
         <div class="hero-content">
             <div class="disaster-emoji">🌍💥🔥</div>
             <h1>Nature's Fury</h1>
             <p>Explore the most powerful forces on Earth. From devastating earthquakes to monster hurricanes — discover how our planet shapes our world.</p>
-            <a href="#disasters" class="cta-btn">Explore Disasters</a>
+            <button class="cta-btn" onclick="scrollToSection('map-section')">🗺️ Explore the Map</button>
         </div>
     </section>
     
     <!-- STATS -->
     <section class="stats-bar">
-        <div class="stat-item">
-            <span class="stat-num">500+</span>
+        <div class="stat-item" onclick="filterMap('earthquake')">
+            <span class="stat-num" id="stat-earthquakes">500+</span>
             <span class="stat-label">Earthquakes Daily</span>
         </div>
-        <div class="stat-item">
-            <span class="stat-num">100</span>
+        <div class="stat-item" onclick="filterMap('flood')">
+            <span class="stat-num" id="stat-floods">2B</span>
+            <span class="stat-label">People Affected by Floods</span>
+        </div>
+        <div class="stat-item" onclick="filterMap('volcano')">
+            <span class="stat-num" id="stat-volcanoes">50</span>
+            <span class="stat-label">Active Volcanoes</span>
+        </div>
+        <div class="stat-item" onclick="filterMap('storm')">
+            <span class="stat-num" id="stat-hurricanes">100+</span>
             <span class="stat-label">Hurricanes Per Year</span>
         </div>
-        <div class="stat-item">
-            <span class="stat-num">50</span>
-            <span class="stat-label">Volcanoes Active</span>
-        </div>
-        <div class="stat-item">
-            <span class="stat-num">1.5B</span>
-            <span class="stat-label">People At Risk</span>
+    </section>
+    
+    <!-- MAP SECTION -->
+    <section class="map-section" id="map-section">
+        <h2 class="section-title">🗺️ Global Disaster Map 🗺️</h2>
+        <p class="section-subtitle">Click on markers to see disaster details. Use filters to focus on specific disasters.</p>
+        
+        <div class="map-container">
+            <div class="map-wrapper">
+                <div id="disasterMap"></div>
+                <div class="map-legend">
+                    <div class="legend-item" onclick="filterMap('all')">
+                        <div class="legend-dot" style="background: #e63946;"></div>
+                        All
+                    </div>
+                    <div class="legend-item" onclick="filterMap('earthquake')">
+                        <div class="legend-dot" style="background: #8b5a2b;"></div>
+                        Earthquakes
+                    </div>
+                    <div class="legend-item" onclick="filterMap('volcano')">
+                        <div class="legend-dot" style="background: #4a3f6b;"></div>
+                        Volcanoes
+                    </div>
+                    <div class="legend-item" onclick="filterMap('flood')">
+                        <div class="legend-dot" style="background: #1d3557;"></div>
+                        Floods
+                    </div>
+                    <div class="legend-item" onclick="filterMap('storm')">
+                        <div class="legend-dot" style="background: #ff9f1c;"></div>
+                        Storms
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>⚡ Disaster Information Center</h3>
+                <div class="info-content" id="infoPanel">
+                    <p>👆 Click on any marker on the map to see detailed information about that disaster location.</p>
+                    <p style="margin-top: 15px;">Use the filters below the map to focus on specific types of disasters.</p>
+                </div>
+                
+                <h3 style="margin-top: 25px;">🔥 What to Do in a Disaster</h3>
+                <ul class="danger-list">
+                    <li>Earthquake: Drop, Cover, Hold On</li>
+                    <li>Flood: Move to higher ground immediately</li>
+                    <li>Hurricane: Evacuate if told to do so</li>
+                    <li>Volcano: Stay away from valleys and rivers</li>
+                    <li>Tsunami: Get to high ground immediately</li>
+                </ul>
+            </div>
         </div>
     </section>
     
@@ -414,63 +728,85 @@
         <h2 class="section-title">🔥 Types of Natural Disasters 🔥</h2>
         
         <div class="disaster-grid">
-            <div class="disaster-card earthquake" onclick="showInfo('earthquake')">
+            <div class="disaster-card" onclick="showDisasterInfo('earthquake')">
                 <div class="card-icon">🌋</div>
                 <h3>Earthquakes</h3>
-                <p>When the Earth's crust shakes violently, entire cities can be reduced to rubble in seconds. Caused by shifting tectonic plates.</p>
-                <div class="card-stats">
-                    <div class="card-stat"><span>55+</span>Per Day</div>
-                    <div class="card-stat"><span>15-20</span>Magnitude</div>
+                <p>When the Earth's crust shakes violently, entire cities can be reduced to rubble in seconds.</p>
+                <div class="severity-bar">
+                    <div class="severity-fill high" style="width: 90%;"></div>
                 </div>
+                <span style="font-size: 0.8rem; color: #666; margin-top: 5px; display: block;">Danger Level: Extreme</span>
             </div>
             
-            <div class="disaster-card flood" onclick="showInfo('flood')">
+            <div class="disaster-card" onclick="showDisasterInfo('flood')">
                 <div class="card-icon">🌊</div>
                 <h3>Floods</h3>
-                <p>Water overwhelming its boundaries — rivers overflow, dams break, and entire landscapes transform into massive lakes.</p>
-                <div class="card-stats">
-                    <div class="card-stat"><span>2B</span>People Affected</div>
-                    <div class="card-stat"><span>#1</span>Most Common</div>
+                <p>Water overwhelming its boundaries — rivers overflow, dams break, and entire landscapes transform.</p>
+                <div class="severity-bar">
+                    <div class="severity-fill medium" style="width: 75%;"></div>
                 </div>
+                <span style="font-size: 0.8rem; color: #666; margin-top: 5px; display: block;">Danger Level: High</span>
             </div>
             
-            <div class="disaster-card fire" onclick="showInfo('fire')">
+            <div class="disaster-card" onclick="showDisasterInfo('fire')">
                 <div class="card-icon">🔥</div>
                 <h3>Wildfires</h3>
-                <p>Uncontrolled flames consuming forests, homes, and everything in their path. Growing more frequent with climate change.</p>
-                <div class="card-stats">
-                    <div class="card-stat"><span>3.5M</span>Lost Per Year</div>
-                    <div class="card-stat"><span>40%</span>Climate Link</div>
+                <p>Uncontrolled flames consuming forests, homes, and everything in their path.</p>
+                <div class="severity-bar">
+                    <div class="severity-fill high" style="width: 85%;"></div>
                 </div>
+                <span style="font-size: 0.8rem; color: #666; margin-top: 5px; display: block;">Danger Level: Extreme</span>
             </div>
             
-            <div class="disaster-card storm" onclick="showInfo('storm')">
+            <div class="disaster-card" onclick="showDisasterInfo('storm')">
                 <div class="card-icon">🌪️</div>
                 <h3>Hurricanes & Tornadoes</h3>
-                <p>Massive spiral storms with winds exceeding 300 km/h. Tornadoes can appear without warning and tear through anything.</p>
-                <div class="card-stats">
-                    <div class="card-stat"><span>Cat 5</span>Max Strength</div>
-                    <div class="card-stat"><span>300+</span>km/h Wind</div>
+                <p>Massive spiral storms with winds exceeding 300 km/h appearing without warning.</p>
+                <div class="severity-bar">
+                    <div class="severity-fill high" style="width: 88%;"></div>
                 </div>
+                <span style="font-size: 0.8rem; color: #666; margin-top: 5px; display: block;">Danger Level: Extreme</span>
             </div>
             
-            <div class="disaster-card volcano" onclick="showInfo('volcano')">
+            <div class="disaster-card" onclick="showDisasterInfo('volcano')">
                 <div class="card-icon">🌋</div>
                 <h3>Volcanic Eruptions</h3>
-                <p>When Earth decides to breathe fire. Lava, ash, and toxic gases explode from the planet's core with devastating power.</p>
-                <div class="card-stats">
-                    <div class="card-stat"><span>500+</span>Active Volcanoes</div>
-                    <div class="card-stat"><span>1,000°C</span>Lava Temp</div>
+                <p>When Earth decides to breathe fire. Lava, ash, and toxic gases explode with devastating power.</p>
+                <div class="severity-bar">
+                    <div class="severity-fill medium" style="width: 70%;"></div>
                 </div>
+                <span style="font-size: 0.8rem; color: #666; margin-top: 5px; display: block;">Danger Level: High</span>
             </div>
             
-            <div class="disaster-card" onclick="showInfo('tsunami')">
+            <div class="disaster-card" onclick="showDisasterInfo('tsunami')">
                 <div class="card-icon">🌊💀</div>
                 <h3>Tsunamis</h3>
-                <p>Massive ocean waves triggered by underwater earthquakes or landslides. They can travel at 800 km/h across entire oceans.</p>
-                <div class="card-stats">
-                    <div class="card-stat"><span>800 km/h</span>Wave Speed</div>
-                    <div class="card-stat"><span>100ft</span>Wave Height</div>
+                <p>Massive ocean waves triggered by underwater earthquakes, traveling at 800 km/h.</p>
+                <div class="severity-bar">
+                    <div class="severity-fill high" style="width: 92%;"></div>
+                </div>
+                <span style="font-size: 0.8rem; color: #666; margin-top: 5px; display: block;">Danger Level: Extreme</span>
+            </div>
+        </div>
+    </section>
+    
+    <!-- QUIZ -->
+    <section class="quiz-section">
+        <h2 class="section-title">🧠 Disaster Quiz 🧠</h2>
+        <p class="section-subtitle">Test your knowledge about natural disasters!</p>
+        
+        <div class="quiz-container">
+            <div id="quiz">
+                <p class="quiz-question" id="quizQuestion">What is the Ring of Fire?</p>
+                <div class="quiz-options" id="quizOptions">
+                    <div class="quiz-option" onclick="checkAnswer(this, false)">A type of volcano</div>
+                    <div class="quiz-option" onclick="checkAnswer(this, true)">A zone of tectonic activity around the Pacific Ocean</div>
+                    <div class="quiz-option" onclick="checkAnswer(this, false)">A weather phenomenon</div>
+                    <div class="quiz-option" onclick="checkAnswer(this, false)">A forest fire pattern</div>
+                </div>
+                <div class="quiz-result" id="quizResult">
+                    <p id="quizResultText">Correct! The Ring of Fire is a major area in the basin of the Pacific Ocean.</p>
+                    <button class="cta-btn" onclick="nextQuestion()">Next Question →</button>
                 </div>
             </div>
         </div>
@@ -478,14 +814,14 @@
     
     <!-- LIVE TRACKER -->
     <section class="tracker-section">
-        <h2 class="tracker-title">⚡ Live Disaster Activity ⚡</h2>
+        <h2 class="section-title">⚡ Live Disaster Activity ⚡</h2>
         <div class="live-badge">
             <div class="live-dot"></div>
             <span class="live-text">Real-time Updates</span>
         </div>
         
-        <div class="activity-list">
-            <div class="activity-item earthquake">
+        <div class="activity-list" id="activityList">
+            <div class="activity-item earthquake" onclick="zoomToLocation(35.6762, 139.6503)">
                 <div class="activity-icon">🌋</div>
                 <div class="activity-info">
                     <h4>6.2 Magnitude Earthquake - Japan</h4>
@@ -494,7 +830,7 @@
                 <span class="activity-time">12 min ago</span>
             </div>
             
-            <div class="activity-item flood">
+            <div class="activity-item flood" onclick="zoomToLocation(24.7136, 90.3982)">
                 <div class="activity-icon">🌊</div>
                 <div class="activity-info">
                     <h4>Flood Warning - Bangladesh</h4>
@@ -503,7 +839,7 @@
                 <span class="activity-time">34 min ago</span>
             </div>
             
-            <div class="activity-item fire">
+            <div class="activity-item fire" onclick="zoomToLocation(36.2704, -121.8081)">
                 <div class="activity-icon">🔥</div>
                 <div class="activity-info">
                     <h4>Wildfire Alert - California</h4>
@@ -512,7 +848,7 @@
                 <span class="activity-time">1 hour ago</span>
             </div>
             
-            <div class="activity-item storm">
+            <div class="activity-item storm" onclick="zoomToLocation(25.7617, -80.1918)">
                 <div class="activity-icon">🌪️</div>
                 <div class="activity-info">
                     <h4>Category 4 Hurricane - Atlantic</h4>
@@ -521,7 +857,7 @@
                 <span class="activity-time">2 hours ago</span>
             </div>
             
-            <div class="activity-item volcano">
+            <div class="activity-item volcano" onclick="zoomToLocation(63.6177, -22.5650)">
                 <div class="activity-icon">🌋</div>
                 <div class="activity-info">
                     <h4>Volcanic Alert - Iceland</h4>
@@ -532,25 +868,46 @@
         </div>
     </section>
     
-    <!-- FACTS -->
-    <section class="facts-section">
-        <h2 class="section-title">📊 Shocking Facts 📊</h2>
-        <div class="facts-grid">
-            <div class="fact-card">
-                <div class="fact-num">2004</div>
-                <div class="fact-text">Indian Ocean Tsunami killed 230,000 people in 14 countries</div>
+    <!-- TIMELINE -->
+    <section class="timeline-section">
+        <h2 class="section-title">📅 Historic Disasters Timeline 📅</h2>
+        <p class="section-subtitle">Click on events to learn more about history's most devastating disasters.</p>
+        
+        <div class="timeline">
+            <div class="timeline-item" onclick="showTimelineInfo('2004')">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <div class="timeline-date">2004</div>
+                    <h4>Indian Ocean Tsunami</h4>
+                    <p>230,000 people killed across 14 countries in one of the deadliest disasters in history.</p>
+                </div>
             </div>
-            <div class="fact-card">
-                <div class="fact-num">2011</div>
-                <div class="fact-text">Japan Earthquake was 9.1 magnitude — shifted Earth axis 10cm</div>
+            
+            <div class="timeline-item" onclick="showTimelineInfo('2011')">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <div class="timeline-date">2011</div>
+                    <h4>Japan Earthquake & Tsunami</h4>
+                    <p>9.1 magnitude quake that shifted Earth's axis by 10cm and caused Fukushima nuclear disaster.</p>
+                </div>
             </div>
-            <div class="fact-card">
-                <div class="fact-num">1906</div>
-                <div class="fact-text">San Francisco Earthquake destroyed 80% of the city</div>
+            
+            <div class="timeline-item" onclick="showTimelineInfo('1906')">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <div class="timeline-date">1906</div>
+                    <h4>San Francisco Earthquake</h4>
+                    <p>Destroyed 80% of San Francisco and killed over 3,000 people.</p>
+                </div>
             </div>
-            <div class="fact-card">
-                <div class="fact-num">1883</div>
-                <div class="fact-text">Krakatoa eruption was heard 3,000 miles away</div>
+            
+            <div class="timeline-item" onclick="showTimelineInfo('1883')">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <div class="timeline-date">1883</div>
+                    <h4>Krakatoa Eruption</h4>
+                    <p>The explosion was heard 3,000 miles away and caused massive tsunamis.</p>
+                </div>
             </div>
         </div>
     </section>
@@ -561,29 +918,235 @@
     </footer>
 
     <script>
-        function showInfo(type) {
-            const info = {
-                earthquake: "Earthquakes are caused by the sudden release of energy in the Earth's crust, creating seismic waves. They can happen anywhere but are most common along the 'Ring of Fire' in the Pacific.",
-                flood: "Floods occur when water exceeds the normal boundaries of a river, lake, or ocean. They can be caused by heavy rain, dam failures, or rapid snowmelt.",
-                fire: "Wildfires spread rapidly through vegetation, driven by wind and low humidity. Climate change has made them more frequent and intense worldwide.",
-                storm: "Hurricanes form over warm ocean water and can span hundreds of miles. Tornadoes are violently rotating columns of air that touch the ground.",
-                volcano: "Volcanic eruptions happen when magma finds a weak point in Earth's crust. The pressure buildup causes explosions of lava, ash, and gases.",
-                tsunami: "Tsunamis are giant waves caused by underwater disturbances like earthquakes, volcanic eruptions, or landslides. They can cross oceans at airplane speed."
-            };
+        // Initialize map
+        const map = L.map('disasterMap').setView([20, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors © CARTO',
+            maxZoom: 19
+        }).addTo(map);
+        
+        // Disaster markers data
+        const disasterMarkers = [
+            { type: 'earthquake', lat: 35.6762, lng: 139.6503, title: 'Tokyo Earthquake Zone', desc: 'High seismic activity region with frequent earthquakes.', color: '#8b5a2b' },
+            { type: 'earthquake', lat: 37.7749, lng: -122.4194, title: 'San Francisco Fault', desc: 'Located on the San Andreas Fault — major earthquake risk.', color: '#8b5a2b' },
+            { type: 'earthquake', lat: -33.8688, lng: 151.2093, title: 'Sydney Seismic Zone', desc: 'Moderate earthquake risk area in Australia.', color: '#8b5a2b' },
+            { type: 'earthquake', lat: 51.5074, lng: -0.1278, title: 'London Fault Line', desc: 'Low but present earthquake risk in UK.', color: '#8b5a2b' },
+            { type: 'volcano', lat: 19.8967, lng: -155.5828, title: 'Kilauea Volcano, Hawaii', desc: 'One of the most active volcanoes on Earth.', color: '#4a3f6b' },
+            { type: 'volcano', lat: -8.4095, lng: 115.1889, title: 'Mount Agung, Bali', desc: 'Active volcano in Indonesia with eruption history.', color: '#4a3f6b' },
+            { type: 'volcano', lat: 63.6177, lng: -22.5650, title: 'Grindavik, Iceland', desc: 'Current alert — magma accumulating, possible eruption soon.', color: '#4a3f6b' },
+            { type: 'volcano', lat: 37.2955, lng: -113.0885, title: 'Yellowstone Supervolcano', desc: 'Largest volcano in North America — massive eruption risk.', color: '#4a3f6b' },
+            { type: 'flood', lat: 24.7136, lng: 90.3982, title: 'Bangladesh Flood Zone', desc: 'Extreme flood risk due to monsoons and sea level rise.', color: '#1d3557' },
+            { type: 'flood', lat: 29.3117, lng: -95.4568, title: 'Houston Flood Plain', desc: 'Prone to Hurricanes causing massive flooding.', color: '#1d3557' },
+            { type: 'flood', lat: -3.4653, lng: -62.2159, title: 'Amazon Flood Region', desc: 'Annual flooding affects millions in Brazil.', color: '#1d3557' },
+            { type: 'storm', lat: 25.7617, lng: -80.1918, title: 'Miami Hurricane Zone', desc: 'Direct path for Atlantic hurricanes every season.', color: '#ff9f1c' },
+            { type: 'storm', lat: 18.4655, lng: -66.1057, title: 'Puerto Rico Hurricane Route', desc: 'Frequently hit by Category 4-5 hurricanes.', color: '#ff9f1c' },
+            { type: 'storm', lat: 13.4443, lng: 144.7937, title: 'Guam Typhoon Zone', desc: 'Super Typhoons hit this US territory multiple times per year.', color: '#ff9f1c' },
+            { type: 'tsunami', lat: -8.5017, lng: 112.7119, title: '2004 Tsunami Site, Indonesia', desc: 'Epicenter of the deadliest tsunami in history.', color: '#e63946' },
+            { type: 'tsunami', lat: 39.7392, lng: -104.9903, title: 'Denver Tsunami Warning', desc: 'Simulated scenario — tsunami risk from landslides.', color: '#e63946' },
+        ];
+        
+        let markers = [];
+        
+        // Add markers to map
+        disasterMarkers.forEach(d => {
+            const marker = L.circleMarker([d.lat, d.lng], {
+                radius: 12,
+                fillColor: d.color,
+                color: '#fff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(map);
             
-            const names = {
-                earthquake: "🌋 Earthquake",
-                flood: "🌊 Flood",
-                fire: "🔥 Wildfire",
-                storm: "🌪️ Storm",
-                volcano: "🌋 Volcanic Eruption",
-                tsunami: "🌊💀 Tsunami"
-            };
+            marker.bindPopup(`
+                <div style="color: #333; padding: 10px;">
+                    <strong style="font-size: 1.1rem;">${d.title}</strong>
+                    <p style="margin: 8px 0 0; font-size: 0.9rem;">${d.desc}</p>
+                </div>
+            `);
             
-            alert(`${names[type]}\n\n${info[type]}`);
+            marker.on('click', () => {
+                document.getElementById('infoPanel').innerHTML = `
+                    <h4 style="color: #ff9f1c; margin-bottom: 10px;">📍 ${d.title}</h4>
+                    <p>${d.desc}</p>
+                    <p style="margin-top: 10px; font-size: 0.85rem; color: #666;">Location: ${d.lat.toFixed(2)}°, ${d.lng.toFixed(2)}°</p>
+                `;
+            });
+            
+            markers.push({ marker, type: d.type });
+        });
+        
+        // Filter map
+        function filterMap(type) {
+            markers.forEach(m => {
+                if (type === 'all' || m.type === type) {
+                    m.marker.setStyle({ opacity: 1, fillOpacity: 0.8 });
+                } else {
+                    m.marker.setStyle({ opacity: 0.1, fillOpacity: 0.1 });
+                }
+            });
+            
+            // Update stats highlight
+            document.querySelectorAll('.stat-item').forEach(item => {
+                item.style.transform = '';
+                item.style.background = '';
+            });
+            
+            if (type !== 'all') {
+                event.currentTarget.style.transform = 'scale(1.1)';
+                event.currentTarget.style.background = 'rgba(230, 57, 70, 0.2)';
+            }
         }
         
-        // Animate stats on scroll
+        // Zoom to location
+        function zoomToLocation(lat, lng) {
+            map.flyTo([lat, lng], 8, { duration: 1.5 });
+        }
+        
+        // Show disaster info
+        const disasterInfo = {
+            earthquake: {
+                title: '🌋 Earthquakes',
+                desc: 'Earthquakes are caused by the sudden release of energy in the Earth\'s crust, creating seismic waves. They can happen anywhere but are most common along the "Ring of Fire" in the Pacific.',
+                facts: ['55+ earthquakes happen every day globally', 'The strongest ever recorded was 9.5 magnitude in Chile', 'Earthquakes cause tsunamis when they occur under the ocean']
+            },
+            flood: {
+                title: '🌊 Floods',
+                desc: 'Floods occur when water exceeds the normal boundaries of a river, lake, or ocean. They can be caused by heavy rain, dam failures, or rapid snowmelt.',
+                facts: ['2 billion people have been affected by floods in the last 20 years', 'Floods are the #1 most common natural disaster', 'Climate change is making floods more frequent and severe']
+            },
+            fire: {
+                title: '🔥 Wildfires',
+                desc: 'Wildfires spread rapidly through vegetation, driven by wind and low humidity. Climate change has made them more frequent and intense worldwide.',
+                facts: ['3.5 million acres of forest are lost to wildfires every year', '40% of wildfires are linked to climate change', 'Australia\'s 2019-2020 fires burned 46 million acres']
+            },
+            storm: {
+                title: '🌪️ Hurricanes & Tornadoes',
+                desc: 'Hurricanes form over warm ocean water and can span hundreds of miles. Tornadoes are violently rotating columns of air that touch the ground.',
+                facts: ['Category 5 hurricanes have winds over 250 km/h', 'Tornadoes can appear in under 5 minutes warning', 'The US has more tornadoes than any other country']
+            },
+            volcano: {
+                title: '🌋 Volcanic Eruptions',
+                desc: 'Volcanic eruptions happen when magma finds a weak point in Earth\'s crust. The pressure buildup causes explosions of lava, ash, and gases.',
+                facts: ['There are 500+ active volcanoes on Earth', 'Lava can reach 1,250°C — hot enough to melt steel', 'The most deadly eruption was in 1815, causing "The Year Without a Summer"']
+            },
+            tsunami: {
+                title: '🌊💀 Tsunamis',
+                desc: 'Tsunamis are giant waves caused by underwater disturbances like earthquakes, volcanic eruptions, or landslides. They can cross oceans at airplane speed.',
+                facts: ['Tsunamis can travel at 800 km/h — as fast as a jet plane', 'The tallest wave ever recorded was 524 meters — taller than the Eiffel Tower', '2004 Indian Ocean tsunami killed 230,000 people in 14 countries']
+            }
+        };
+        
+        function showDisasterInfo(type) {
+            const info = disasterInfo[type];
+            document.getElementById('infoPanel').innerHTML = `
+                <h3>${info.title}</h3>
+                <p>${info.desc}</p>
+                <ul style="margin-top: 15px; padding-left: 20px;">
+                    ${info.facts.map(f => `<li style="margin: 8px 0; color: #aaa;">${f}</li>`).join('')}
+                </ul>
+            `;
+            map.flyTo([20, 0], 2, { duration: 1 });
+        }
+        
+        function showTimelineInfo(year) {
+            const info = {
+                '2004': { title: '2004 Indian Ocean Tsunami', desc: 'On December 26, 2004, a 9.1-9.3 magnitude earthquake struck off the coast of Sumatra, Indonesia. The resulting tsunami killed 230,000 people across 14 countries — one of the deadliest natural disasters in recorded history. Waves reached 30 meters high in some areas.' },
+                '2011': { title: '2011 Japan Earthquake & Tsunami', desc: 'A 9.1 magnitude earthquake struck Japan\'s coast, triggering massive tsunami waves up to 40 meters high. The disaster killed over 18,000 people and caused the Fukushima nuclear meltdown. The earthquake actually shifted Earth\'s axis by 10-25 centimeters.' },
+                '1906': { title: '1906 San Francisco Earthquake', desc: 'A 7.9 magnitude earthquake struck San Francisco, destroying 80% of the city and killing over 3,000 people. Fires from broken gas lines burned for 3 days, ultimately causing more damage than the earthquake itself.' },
+                '1883': { title: '1883 Krakatoa Eruption', desc: 'The volcanic island of Krakatoa exploded with a force 10,000 times stronger than an atomic bomb. The eruption created tsunamis reaching 120 feet high and the sound was heard 3,000 miles away. 36,000 people died.' }
+            };
+            document.getElementById('infoPanel').innerHTML = `
+                <h3>${info[year].title}</h3>
+                <p>${info[year].desc}</p>
+            `;
+        }
+        
+        // Quiz
+        const quizQuestions = [
+            {
+                question: 'What is the Ring of Fire?',
+                options: ['A type of volcano', 'A zone of tectonic activity around the Pacific Ocean', 'A weather phenomenon', 'A forest fire pattern'],
+                correct: 1,
+                fact: 'The Ring of Fire is a major area in the basin of the Pacific Ocean where many earthquakes and volcanic eruptions occur.'
+            },
+            {
+                question: 'What was the strongest earthquake ever recorded?',
+                options: ['7.9 magnitude', '8.5 magnitude', '9.5 magnitude', '10.2 magnitude'],
+                correct: 2,
+                fact: 'The 1960 Valdivia earthquake in Chile was 9.5 magnitude — the strongest ever recorded on Earth.'
+            },
+            {
+                question: 'How fast can a tsunami travel?',
+                options: ['100 km/h', '300 km/h', '800 km/h', '1200 km/h'],
+                correct: 2,
+                fact: 'Tsunamis can travel at speeds up to 800 km/h — as fast as a commercial jet plane!'
+            },
+            {
+                question: 'What is the deadliest natural disaster in history?',
+                options: ['The 2004 tsunami', 'The 1556 Shaanxi earthquake', 'The 1883 Krakatoa eruption', 'The 1976 Tangshan earthquake'],
+                correct: 1,
+                fact: 'The 1556 Shaanxi earthquake in China killed an estimated 830,000 people — the deadliest earthquake in history.'
+            },
+            {
+                question: 'Which country has the most volcanoes?',
+                options: ['USA', 'Japan', 'Indonesia', 'Iceland'],
+                correct: 2,
+                fact: 'Indonesia has over 130 active volcanoes — more than any other country in the world.'
+            }
+        ];
+        
+        let currentQuestion = 0;
+        
+        function checkAnswer(element, isCorrect) {
+            const options = document.querySelectorAll('.quiz-option');
+            options.forEach(opt => opt.style.pointerEvents = 'none');
+            
+            if (isCorrect) {
+                element.classList.add('correct');
+            } else {
+                element.classList.add('wrong');
+                options[quizQuestions[currentQuestion].correct].classList.add('correct');
+            }
+            
+            document.getElementById('quizResult').classList.add('show');
+            document.getElementById('quizResultText').textContent = quizQuestions[currentQuestion].fact;
+        }
+        
+        function nextQuestion() {
+            currentQuestion = (currentQuestion + 1) % quizQuestions.length;
+            const q = quizQuestions[currentQuestion];
+            
+            document.getElementById('quizQuestion').textContent = q.question;
+            document.getElementById('quizResult').classList.remove('show');
+            
+            const optionsContainer = document.getElementById('quizOptions');
+            optionsContainer.innerHTML = q.options.map((opt, i) => 
+                `<div class="quiz-option" onclick="checkAnswer(this, ${i === q.correct})">${opt}</div>`
+            ).join('');
+        }
+        
+        // Create particles in hero
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDuration = (Math.random() * 5 + 3) + 's';
+                particle.style.animationDelay = Math.random() * 5 + 's';
+                particle.style.background = Math.random() > 0.5 ? '#e63946' : '#ff9f1c';
+                container.appendChild(particle);
+            }
+        }
+        createParticles();
+        
+        // Smooth scroll
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        // Animate elements on scroll
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
@@ -593,18 +1156,24 @@
             });
         }, { threshold: 0.1 });
         
-        document.querySelectorAll('.stat-item, .disaster-card, .fact-card, .activity-item').forEach(el => {
+        document.querySelectorAll('.stat-item, .disaster-card, .activity-item, .timeline-content').forEach(el => {
             el.style.opacity = '0';
-            el.style.transform = 'translateY(20px)';
+            el.style.transform = 'translateY(30px)';
             el.style.transition = 'all 0.6s ease';
             observer.observe(el);
         });
         
-        // Smooth scroll for CTA
-        document.querySelector('.cta-btn').addEventListener('click', (e) => {
-            e.preventDefault();
-            document.querySelector('#disasters').scrollIntoView({ behavior: 'smooth' });
-        });
+        // Simulate live updates
+        setInterval(() => {
+            const activities = document.querySelectorAll('.activity-item');
+            activities.forEach(activity => {
+                const timeEl = activity.querySelector('.activity-time');
+                const time = parseInt(timeEl.textContent);
+                if (time > 0) {
+                    timeEl.textContent = (time + 1) + ' min ago';
+                }
+            });
+        }, 60000); // Update every minute
     </script>
 </body>
 </html>
